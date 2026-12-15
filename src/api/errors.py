@@ -6,7 +6,9 @@ from fastapi.responses import JSONResponse
 from api.logging_config import request_id_var
 from api.schemas import ErrorDetail, ErrorResponse
 from api.services.exceptions import (
+    AgentOutputError,
     ContentFilteredError,
+    ConversationNotFoundError,
     ModelError,
     ModelRateLimitedError,
     ModelTimeoutError,
@@ -20,7 +22,17 @@ _MODEL_ERRORS: dict[type[ModelError], tuple[int, str, str]] = {
         "content_filtered",
         "The message was blocked by content safety filters.",
     ),
+    ConversationNotFoundError: (
+        404,
+        "conversation_not_found",
+        "That conversation does not exist or has expired. Start a new one.",
+    ),
     ModelRateLimitedError: (429, "rate_limited", "The model is busy. Try again shortly."),
+    AgentOutputError: (
+        502,
+        "invalid_agent_output",
+        "The agent's answer did not match the expected format. Try again.",
+    ),
     ModelTimeoutError: (504, "model_timeout", "The model took too long to answer."),
     ModelUnavailableError: (503, "model_unavailable", "The model is not available right now."),
 }

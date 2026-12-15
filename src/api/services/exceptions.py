@@ -27,3 +27,11 @@ class ContentFilteredError(ModelError):
 
 class UpstreamError(ModelError):
     """Any other unexpected response from the model service."""
+
+
+class AgentOutputError(ModelError):
+    """The agent answered, but not with JSON that matches our schema (or it stopped early)."""
+
+
+class ConversationNotFoundError(ModelError):
+    """The conversation id the caller sent does not exist (or has expired)."""
