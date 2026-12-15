@@ -4,15 +4,20 @@ An agentic app that walks an engineer from an app idea to a deployed Azure AI ap
 
 > **Status:** in active development. The design is complete; the code is being built step by step (see [Build roadmap](#build-roadmap)). The [Quick start](#quick-start) works once roadmap step 11 is done.
 
+## What is Titan
+
+Titan is the Frontier Transformation Engineer learning journey: a Microsoft-sponsored skilling path, hosted on LevelUp, for technical professionals who design, build and deploy AI-powered solutions. You earn the Frontier Transformation Engineer badge by completing three milestones: certifications (GH-300, AI-103 and AB-100), Project Ready courses with assessments (80% to pass), and a Frontier CoE and Hypervelocity Engineering milestone.
+
+For details, enrollment and instructions, see the official program page: https://skillupwithlevelup.com/frontier
+
 ## Who it is for
 
 - **Engineers working toward the Titan badge:** clone the repo, deploy it to your own Azure subscription, and use it to plan and build your own AI app. You finish with a working app, you know why each piece is there, and every step counts toward the badge.
-- **Avanade software engineering community:** a shared, hands-on reference for the Titan journey, presented at the software engineering town hall.
 - **Contributors:** the app itself is built the same way it teaches, so the repo history is a worked example of every stage.
 
 ## Titan badge requirements
 
-Titan Ready covers every item the Titan badge requires (Titan page, December 15, 2026):
+Titan Ready covers every item the Titan badge requires ([Titan page](https://skillupwithlevelup.com/frontier), December 15, 2026):
 
 | Milestone | Requirement | Type |
 |-----------|-------------|------|
@@ -274,6 +279,7 @@ Licensed under the Apache License 2.0. See [LICENSE](LICENSE).
 
 ## Sources
 
+- Titan (Frontier Transformation Engineer) program page: https://skillupwithlevelup.com/frontier
 - GH-300 study guide: https://learn.microsoft.com/credentials/certifications/resources/study-guides/gh-300
 - GH-600 study guide: https://learn.microsoft.com/credentials/certifications/resources/study-guides/gh-600
 - AB-100 study guide: https://learn.microsoft.com/credentials/certifications/resources/study-guides/ab-100
