@@ -42,3 +42,21 @@ resource "azurerm_cognitive_account_project" "project" {
     type = "SystemAssigned"
   }
 }
+
+# Model deployment: Global Standard = pay per token, highest default quota (AI-103: choose a deployment type).
+# capacity is in thousands of tokens per minute (TPM): 10 = 10K TPM, enough for dev.
+resource "azurerm_cognitive_deployment" "chat" {
+  name                 = "gpt-5.1"
+  cognitive_account_id = azurerm_cognitive_account.foundry.id
+
+  model {
+    format  = "OpenAI"
+    name    = "gpt-5.1"
+    version = "2025-11-13"
+  }
+
+  sku {
+    name     = "GlobalStandard"
+    capacity = 10
+  }
+}
