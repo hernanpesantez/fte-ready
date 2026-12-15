@@ -220,7 +220,7 @@ East US or Sweden Central is a good default. Learn marks East US 2 and West Euro
 
 Each step follows the Research, Plan, Implement, Review loop (Hypervelocity), is documented as it is built, and ends with an exam-style question tagged to its Titan item.
 
-1. **Setup:** repo, dev container, `.github/copilot-instructions.md` and a "How this repo uses Copilot" page (GH-300), Foundry resource + project, one model deployment. Choose deployment type and region.
+1. **Setup:** repo, dev container, `.github/copilot-instructions.md` and a "How this repo uses Copilot" page (GH-300). Terraform in `infra/` from the start: resource group, Foundry resource + project, one model deployment (choose deployment type and region). Every later step adds its resources to the same Terraform.
 2. **Keyless auth:** user-assigned managed identity (and why not system-assigned), key auth off, role assignments, `DefaultAzureCredential`, connect FastAPI to the Foundry project.
 3. **First agent:** Plan stage agent with instructions and one tool (function calling). Adds the business case (ROI/TCO, build vs buy vs extend; AB-100) and industry use cases.
 4. **Cost agent:** Retail Prices API tool, quota and rate-limit handling (retry with backoff on 429).
@@ -230,7 +230,7 @@ Each step follows the Research, Plan, Implement, Review loop (Hypervelocity), is
 8. **Multi-agent:** orchestrate the six stages with Microsoft Agent Framework; expose stage tools as an MCP server; human approval before generating deployable code.
 9. **Safety and quality:** Prompt Shields, content filters, groundedness checks, evaluators, automated red teaming in Foundry, tracing in Application Insights.
 10. **Quiz agent:** per-stage exam-style questions; track weak spots. Adds short explainers + quizzes for Work IQ/Copilot, Fabric IQ and Agent 365, with links to the Titan courses and labs.
-11. **Infra and CI/CD:** full Terraform in `infra/`, `azd up`, GitHub Actions (`azd pipeline config`), Terraform remote state.
+11. **Deployment and CI/CD:** wire `infra/` into `azd up` (`azure.yaml`), GitHub Actions (`azd pipeline config`), Terraform remote state.
 12. **Generated apps:** Build stage outputs starter code + Terraform with each resource explained. Bicep option later.
 
 ## Tech stack
