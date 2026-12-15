@@ -122,18 +122,23 @@ titan-ready/
 ├── .devcontainer/          # devcontainer.json: Python, Node.js, az, azd, Terraform, gh
 ├── azure.yaml              # azd config; infra.provider: terraform
 ├── infra/                  # Terraform (.tf) files for all Azure resources
+├── pyproject.toml          # backend dependencies (pinned) and ruff, mypy, pytest settings
+├── .env.example            # local settings template (no secrets)
 ├── src/
-│   ├── api/                # FastAPI backend
+│   ├── api/                # FastAPI backend (Python package `api`)
+│   │   ├── main.py         # app factory, lifespan (shared Foundry clients), request logging
+│   │   ├── config.py       # settings from environment variables
+│   │   ├── routers/        # HTTP routes: /health, /health/ready, /chat
+│   │   ├── services/       # Foundry clients, chat, readiness; error types
 │   │   ├── agents/         # one module per stage agent
-│   │   ├── tools/          # function-calling tools (pricing, diagram, quiz)
-│   │   └── main.py
+│   │   └── tools/          # function-calling tools (pricing, diagram, quiz)
 │   └── web/                # frontend: React + TypeScript, chat UI
 ├── docs/                   # how-to pages, including how this repo uses Copilot
 ├── data/                   # sample docs to index
-├── tests/
+├── tests/                  # pytest; Foundry calls are mocked, no Azure needed
 └── .github/
     ├── copilot-instructions.md
-    └── workflows/          # CI/CD
+    └── workflows/          # CI (lint, type check, tests) and CD
 ```
 
 ## Prerequisites
@@ -184,9 +189,17 @@ azd up                              # asks for an environment name, your subscri
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r src/api/requirements.txt
-export FOUNDRY_PROJECT_ENDPOINT="https://<resource>.services.ai.azure.com/api/projects/<project>"
-uvicorn main:app --reload --app-dir src/api
+pip install -e ".[dev]"
+cp .env.example .env                # then set FOUNDRY_PROJECT_ENDPOINT (terraform output foundry_project_endpoint)
+uvicorn api.main:create_app --factory --reload
+```
+
+   Check it at http://localhost:8000/health (process up), http://localhost:8000/health/ready (model deployment reachable) and http://localhost:8000/docs (try `/chat`).
+
+   Run the same checks as CI before you push:
+
+```bash
+ruff check . && ruff format --check . && mypy && pytest
 ```
 
    Frontend (chat UI), in a second terminal:
