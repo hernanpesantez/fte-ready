@@ -387,3 +387,6 @@ vite.config.ts.timestamp-*
 
 # azd
 .azure/
+
+# Terraform plan files
+*.tfplan
