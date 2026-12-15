@@ -128,6 +128,7 @@ titan-ready/
 │   │   ├── tools/          # function-calling tools (pricing, diagram, quiz)
 │   │   └── main.py
 │   └── web/                # frontend: React + TypeScript, chat UI
+├── docs/                   # how-to pages, including how this repo uses Copilot
 ├── data/                   # sample docs to index
 ├── tests/
 └── .github/
