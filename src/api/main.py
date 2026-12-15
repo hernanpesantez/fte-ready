@@ -82,7 +82,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
 
-    app = FastAPI(title="Titan Ready API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="FTE Ready API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.middleware("http")(request_context)
     register_exception_handlers(app)

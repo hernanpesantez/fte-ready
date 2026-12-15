@@ -11,7 +11,7 @@ from api.dependencies import get_chat_service, get_readiness_service
 from api.main import create_app
 from api.services.exceptions import ModelError
 
-ENDPOINT = "https://example.services.ai.azure.com/api/projects/titan-ready"
+ENDPOINT = "https://example.services.ai.azure.com/api/projects/fte-ready"
 
 
 class FakeChatService:
