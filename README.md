@@ -1,4 +1,4 @@
-# Titan Ready
+# FTE Ready
 
 An agentic app that walks an engineer from an app idea to a deployed Azure AI app, one stage at a time, and tags every step with the Frontier Transformation Engineer (FTE) badge requirement it teaches: the certifications, the Project Ready assessments and the Hypervelocity Engineering Framework.
 
@@ -17,7 +17,7 @@ For details, enrollment and instructions, see the official program page: https:/
 
 ## FTE badge requirements
 
-Titan Ready covers every item the FTE badge requires ([program page](https://skillupwithlevelup.com/frontier), December 15, 2026):
+FTE Ready covers every item the FTE badge requires ([program page](https://skillupwithlevelup.com/frontier), December 15, 2026):
 
 | Milestone | Requirement | Type |
 |-----------|-------------|------|
@@ -32,22 +32,22 @@ Titan Ready covers every item the FTE badge requires ([program page](https://ski
 | Frontier CoE and Hypervelocity Engineering | Hypervelocity Engineering Framework assessment (80%) | Required |
 | | Create AI Center of Excellence; Industry Expertise for building AI agents | Optional |
 
-### What each requirement covers, and where Titan Ready teaches it
+### What each requirement covers, and where FTE Ready teaches it
 
 Objectives come from public Microsoft Learn study guides and public LevelUp course pages (read December 15, 2026). The FTE assessments may test more than these pages show.
 
-| Requirement | Main objectives (public) | Where Titan Ready teaches it |
+| Requirement | Main objectives (public) | Where FTE Ready teaches it |
 |-------------|--------------------------|------------------------------|
 | GH-300 GitHub Copilot | Responsible use; Copilot features (IDE, CLI, agent mode, MCP, code review, org policies); prompt engineering and context; productivity (code, tests, security); privacy and content exclusions | Every roadmap step is built with Copilot; step 1 sets it up, with a repo `.github/copilot-instructions.md` and content exclusions, explained in a "How this repo uses Copilot" page |
 | GH-600 Agentic AI Developer | Agent architecture and SDLC (plan vs act, observability, autonomy); tools and MCP (allow lists, retries, rollback, escalation); memory and state; evaluation and tuning; multi-agent coordination; guardrails and human-in-the-loop | Stages 5 and 6, roadmap steps 3, 8, 9 (tools, multi-agent, human approval, evaluators). The stage tools are also exposed as an MCP server |
 | AI-103 | Plan and manage; generative AI and agents; vision; text and speech; information extraction | All six stages; see [How it works](#how-it-works) |
 | AB-100 | Plan (requirements, AI strategy, ROI/TCO, build/buy/extend, AI CoE); Design (Copilot Studio, Foundry, MCP, multi-agent); Deploy (monitoring, testing, ALM, RAI, security, governance) | Plan, Cost, Architecture, Security stages; Check stage for testing. The Plan stage includes a business case (ROI/TCO, build vs buy vs extend) |
 | Activate organizational intelligence with Microsoft IQ (1 h) | Microsoft IQ layer: Work IQ, Fabric IQ, Foundry IQ, Web IQ, and Agent 365 as the control plane | Architecture stage explains which IQ fits which data. RAG step uses Foundry IQ (AI Search knowledge base) |
-| Build Frontier Firm productivity with Work IQ, Copilot and agents (16 h, labs) | Microsoft 365 Copilot and Work IQ; licensing; extend Copilot with agents; Copilot Studio tools, integrations and governance; Agent 365 monitoring | No hands-on build, because it requires a Microsoft 365 tenant with Copilot. Titan Ready provides a short explainer and a quiz, then points the engineer to the LevelUp course and its labs for hands-on practice. |
+| Build Frontier Firm productivity with Work IQ, Copilot and agents (16 h, labs) | Microsoft 365 Copilot and Work IQ; licensing; extend Copilot with agents; Copilot Studio tools, integrations and governance; Agent 365 monitoring | No hands-on build, because it requires a Microsoft 365 tenant with Copilot. FTE Ready provides a short explainer and a quiz, then points the engineer to the LevelUp course and its labs for hands-on practice. |
 | Accelerate Agentic AI (20 h, labs) | Foundry agents; tools, APIs and protocols (MCP); Foundry IQ and Fabric IQ; multi-agent with Microsoft Agent Framework; GitHub Copilot; Foundry Control Plane governance; Agent 365 observability; red teaming | Most of the roadmap (steps 3 to 9), including Microsoft Agent Framework for the multi-agent step and automated red teaming in Foundry in step 9 |
-| Microsoft Fabric IQ and Data Agents (8 h, labs) | Ontologies; create, configure and evaluate Fabric data agents; mirrored databases; connect to Foundry, Copilot Studio, MCP, Power BI; lifecycle (CI/CD, permissions) | No hands-on build, because it requires Fabric capacity. Titan Ready provides a short explainer and a quiz, then points the engineer to the LevelUp course and its labs for hands-on practice. |
-| Implement Agent 365 to observe, govern and secure AI apps, Copilot and agents (12 h) | Agent 365 as control plane; observe (registry, usage); govern (policies, owners, blocking); secure (Entra Agent ID, Purview, Defender) | No hands-on build, because it requires an Agent 365 license. Titan Ready provides a short explainer and a quiz, then points the engineer to the LevelUp course and its labs for hands-on practice. |
-| Hypervelocity Engineering Framework (required, 1.5 h) | Course objectives not published on the public LevelUp page. Microsoft's public HVE Core project describes AI-assisted engineering with GitHub Copilot using Research, Plan, Implement, Review (RPI) | Titan Ready itself is built with the RPI loop, one cycle per roadmap step. To be confirmed against the course content |
+| Microsoft Fabric IQ and Data Agents (8 h, labs) | Ontologies; create, configure and evaluate Fabric data agents; mirrored databases; connect to Foundry, Copilot Studio, MCP, Power BI; lifecycle (CI/CD, permissions) | No hands-on build, because it requires Fabric capacity. FTE Ready provides a short explainer and a quiz, then points the engineer to the LevelUp course and its labs for hands-on practice. |
+| Implement Agent 365 to observe, govern and secure AI apps, Copilot and agents (12 h) | Agent 365 as control plane; observe (registry, usage); govern (policies, owners, blocking); secure (Entra Agent ID, Purview, Defender) | No hands-on build, because it requires an Agent 365 license. FTE Ready provides a short explainer and a quiz, then points the engineer to the LevelUp course and its labs for hands-on practice. |
+| Hypervelocity Engineering Framework (required, 1.5 h) | Course objectives not published on the public LevelUp page. Microsoft's public HVE Core project describes AI-assisted engineering with GitHub Copilot using Research, Plan, Implement, Review (RPI) | FTE Ready itself is built with the RPI loop, one cycle per roadmap step. To be confirmed against the course content |
 | Create AI Center of Excellence (optional, 2 h) | Public LevelUp page shows only generic text. Microsoft's Cloud Adoption Framework: AI strategy, skills, pilots, standards, intake and reusable assets | Plan stage links the app to CoE practices (reusable templates in `infra/`, responsible AI checklist) |
 | Industry Expertise for building AI agents (optional, 1 h) | No public objectives published | The Plan stage asks for the engineer's industry and suggests agent use cases for it. To be confirmed against the course content |
 
@@ -78,7 +78,7 @@ Cross-cutting features:
 
 ## Architecture
 
-| Azure service | Role in Titan Ready |
+| Azure service | Role in FTE Ready |
 |---------------|---------------------|
 | Microsoft Foundry resource + project | Hosts model deployments, agents, evaluations, connections |
 | Foundry Agent Service | Runs the stage agents (tools, function calling, memory, multi-agent) |
@@ -99,7 +99,7 @@ Why not link the backend through Static Web Apps ("bring your own API")? Linking
 ### Auth rules (keyless)
 
 - No API keys. Key auth is turned off on the Foundry and AI Search resources. The app signs in with Microsoft Entra ID tokens.
-- **Identity in Azure: a user-assigned managed identity** (`id-titan-ready`), created by Terraform before the app exists. Roles are assigned to it once and it can be shared by every compute resource the app adds later (App Service, a job, a function). It survives if the app is deleted and recreated.
+- **Identity in Azure: a user-assigned managed identity** (`id-fte-ready`), created by Terraform before the app exists. Roles are assigned to it once and it can be shared by every compute resource the app adds later (App Service, a job, a function). It survives if the app is deleted and recreated.
 - **System-assigned managed identity** is not used: it belongs to one resource and is deleted with it. The comparison below is also covered in the quizzes:
 
 | | System-assigned | User-assigned (used here) |
@@ -120,7 +120,7 @@ Why not link the backend through Static Web Apps ("bring your own API")? Linking
 ## Repository layout
 
 ```
-titan-ready/
+fte-ready/
 ├── README.md
 ├── LICENSE                 # Apache 2.0
 ├── .gitignore              # Python, Node.js, Terraform and azd state
@@ -175,7 +175,7 @@ The dev container (`.devcontainer/devcontainer.json`) installs these tools for y
 
 ## Quick start
 
-1. Open the repo (https://github.com/hernanpesantez/titan-ready) in the dev container:
+1. Open the repo (https://github.com/hernanpesantez/fte-ready) in the dev container:
    - Path A: on GitHub, select **Code > Codespaces > Create codespace**.
    - Path B: clone the repo, open the folder in VS Code, run **Dev Containers: Reopen in Container**.
 2. In the container terminal, sign in and deploy:
@@ -271,7 +271,7 @@ Each step follows the Research, Plan, Implement, Review loop (Hypervelocity), is
 
 ## Disclaimer
 
-Titan Ready is an independent community project. It is not affiliated with, endorsed by or supported by Microsoft. Product, certification and program names belong to their owners. Exam objectives change, so always check the official study guides.
+FTE Ready is an independent community project. It is not affiliated with, endorsed by or supported by Microsoft. Product, certification and program names belong to their owners. Exam objectives change, so always check the official study guides.
 
 ## License
 

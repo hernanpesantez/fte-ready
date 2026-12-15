@@ -1,7 +1,7 @@
 [project]
-name = "titan-ready-api"
+name = "fte-ready-api"
 version = "0.1.0"
-description = "Titan Ready backend: FastAPI service that calls Microsoft Foundry keylessly."
+description = "FTE Ready backend: FastAPI service that calls Microsoft Foundry keylessly."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.12"

@@ -1,1 +1,1 @@
-"""Titan Ready API: a FastAPI service that calls Microsoft Foundry without keys."""
+"""FTE Ready API: a FastAPI service that calls Microsoft Foundry without keys."""

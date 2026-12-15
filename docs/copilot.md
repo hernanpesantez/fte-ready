@@ -1,6 +1,6 @@
 # How this repo uses GitHub Copilot
 
-Titan Ready is built with GitHub Copilot. This page shows how, and maps each practice to the GH-300 exam domains.
+FTE Ready is built with GitHub Copilot. This page shows how, and maps each practice to the GH-300 exam domains.
 
 ## Repository instructions
 `.github/copilot-instructions.md` gives Copilot the project's rules on every request in this repo: the stack, keyless authentication, no secrets in code, least-privilege roles, code style and the Research, Plan, Implement, Review (RPI) loop. Copilot Chat and agent mode read it automatically.

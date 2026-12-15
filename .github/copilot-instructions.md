@@ -1,6 +1,6 @@
-# Copilot instructions for Titan Ready
+# Copilot instructions for FTE Ready
 
-Titan Ready is a learning app: agents guide an engineer from an app idea to a deployed Azure AI app, and every step is tagged with the Frontier Transformation Engineer (FTE) badge requirement it teaches. See README.md for the full design.
+FTE Ready is a learning app: agents guide an engineer from an app idea to a deployed Azure AI app, and every step is tagged with the Frontier Transformation Engineer (FTE) badge requirement it teaches. See README.md for the full design.
 
 ## Stack
 - Backend: Python 3.12, FastAPI, `azure-ai-projects`, `azure-identity`. Code lives in `src/api/`.

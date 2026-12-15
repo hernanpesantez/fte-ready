@@ -7,7 +7,7 @@ data "azurerm_client_config" "current" {}
 
 # User-assigned identity: outlives any one app, attachable to many resources.
 resource "azurerm_user_assigned_identity" "app" {
-  name                = "id-titan-ready"
+  name                = "id-fte-ready"
   location            = azurerm_resource_group.rg.location
   resource_group_name = azurerm_resource_group.rg.name
   tags                = local.tags
