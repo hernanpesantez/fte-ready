@@ -133,9 +133,9 @@ fte-ready/
 │   ├── api/                # FastAPI backend (Python package `api`)
 │   │   ├── main.py         # app factory, lifespan (shared Foundry clients), request logging
 │   │   ├── config.py       # settings from environment variables
-│   │   ├── routers/        # HTTP routes: /health, /health/ready, /chat
+│   │   ├── routers/        # HTTP routes: /health, /health/ready, /chat, /plan-coach/turns
 │   │   ├── services/       # Foundry clients, chat, readiness; error types
-│   │   ├── agents/         # one module per stage agent
+│   │   ├── agents/         # one module per stage agent, plus the agent CLI (create versions)
 │   │   └── tools/          # function-calling tools (pricing, diagram, quiz)
 │   └── web/                # frontend: React + TypeScript, chat UI
 ├── docs/                   # how-to pages, including how this repo uses Copilot
@@ -201,6 +201,8 @@ uvicorn api.main:create_app --factory --reload
 
    Check it at http://localhost:8000/health (process up), http://localhost:8000/health/ready (model deployment reachable) and http://localhost:8000/docs (try `/chat`).
 
+   To try the Plan coach, create its agent version first: `python -m api.agents.cli create-version`. See [docs/plan-coach.md](docs/plan-coach.md).
+
    Run the same checks as CI before you push:
 
 ```bash
@@ -241,7 +243,7 @@ Each step follows the Research, Plan, Implement, Review loop (Hypervelocity), is
 
 1. **Setup:** repo, dev container, `.github/copilot-instructions.md` and a "How this repo uses Copilot" page (GH-300). Terraform in `infra/` from the start: resource group, Foundry resource + project, one model deployment (choose deployment type and region). Every later step adds its resources to the same Terraform.
 2. **Keyless auth:** user-assigned managed identity (and why not system-assigned), key auth off, role assignments, `DefaultAzureCredential`, connect FastAPI to the Foundry project.
-3. **First agent:** Plan stage agent with instructions and one tool (function calling). Adds the business case (ROI/TCO, build vs buy vs extend; AB-100) and industry use cases.
+3. **First agent:** Plan stage agent with instructions and one tool (function calling). Adds the business case (ROI/TCO, build vs buy vs extend; AB-100) and industry use cases. First part done: the Plan coach prompt agent returns a one-page plan as JSON, with explicit agent versions ([docs/plan-coach.md](docs/plan-coach.md)).
 4. **Cost agent:** Retail Prices API tool, quota and rate-limit handling (retry with backoff on 429).
 5. **RAG:** AI Search index of Learn content; chunking with overlap, vectorization, hybrid search, semantic ranker; connect index to the agent.
 6. **Vision:** generate architecture diagrams; critique uploaded diagrams; extract content with Content Understanding.

@@ -27,7 +27,19 @@ class Settings(BaseSettings):
     max_retries: int = Field(default=3, ge=0, le=10)
     readiness_timeout_seconds: float = Field(default=5.0, gt=0)
 
+    # Plan coach (stage 1). The agent lives in Foundry under this name. Leave the version
+    # empty to always call the latest version, or pin one (e.g. "2") to keep a known one.
+    plan_coach_agent_name: str = Field(
+        default="plan-coach", pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"
+    )
+    plan_coach_agent_version: str | None = Field(default=None, pattern=r"^[0-9]+$")
+
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    @field_validator("plan_coach_agent_version", mode="before")
+    @classmethod
+    def _empty_means_latest(cls, value: object) -> object:
+        return None if value == "" else value
 
     @field_validator("foundry_project_endpoint")
     @classmethod

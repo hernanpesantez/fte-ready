@@ -12,9 +12,10 @@ from fastapi import FastAPI, Request, Response
 from api.config import Settings, get_settings
 from api.errors import internal_error_response, register_exception_handlers
 from api.logging_config import configure_logging, request_id_var
-from api.routers import chat, health
+from api.routers import chat, health, plan_coach
 from api.services.chat import ChatService
 from api.services.foundry import create_foundry_clients
+from api.services.plan_coach import PlanCoachService
 from api.services.readiness import ReadinessService
 
 logger = logging.getLogger("api")
@@ -34,6 +35,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     clients = create_foundry_clients(settings)
     app.state.chat_service = ChatService(
         clients.openai, settings.foundry_model_deployment_name, settings.max_output_tokens
+    )
+    # Only calls the agent. Creating agent versions is a separate, explicit step (see cli.py).
+    app.state.plan_coach_service = PlanCoachService(
+        clients.openai, settings.plan_coach_agent_name, settings.plan_coach_agent_version
     )
     app.state.readiness_service = ReadinessService(
         clients.project, settings.foundry_model_deployment_name, settings.readiness_timeout_seconds
@@ -88,4 +93,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
     app.include_router(health.router)
     app.include_router(chat.router)
+    app.include_router(plan_coach.router)
     return app
