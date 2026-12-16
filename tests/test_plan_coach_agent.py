@@ -112,9 +112,20 @@ def test_invalid_turns_are_rejected(turn: dict[str, Any]) -> None:
 
 
 def test_instructions_state_the_rules_the_schema_cannot() -> None:
-    assert "at least 3 and at most 5 items" in INSTRUCTIONS
+    assert "at least 1 and at most 5 items" in INSTRUCTIONS
     assert "plan.azure_services and plan.fte_skills each have at least 1 item" in INSTRUCTIONS
     assert "Never send a draft plan with a question" in INSTRUCTIONS
     schema = output_schema()
     features = schema["$defs"]["OnePagePlan"]["properties"]["features"]
-    assert "at least 3, at most 5" in features["description"]
+    assert "at least 1, at most 5" in features["description"]
+    story = schema["$defs"]["UserStory"]
+    assert story["required"] == ["engineer_said", "story", "done_when"]
+
+
+def test_instructions_ask_about_features_and_never_invent_them() -> None:
+    assert "Never return a plan before the engineer has answered your question about " in (
+        INSTRUCTIONS
+    )
+    assert "Never add a feature of your own" in INSTRUCTIONS
+    assert "likely ones" not in INSTRUCTIONS  # version 2 told the coach to invent features
+    assert "Azure AI Search" in INSTRUCTIONS

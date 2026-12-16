@@ -8,7 +8,10 @@ module is the safety net:
    Examples: a code fence around the JSON, a missing `plan` key on a question turn, a
    draft plan sent along with a question (the question wins, because kind says so).
 2. Check: the reply must then pass the Pydantic models in `plan_coach.py`.
-3. Describe: when it fails, each problem is reduced to where it is (a field path) and
+3. Ground: on a plan turn, each feature's `engineer_said` must appear in what the
+   engineer really wrote (`ungrounded_features`). The service reads those messages from
+   the Foundry conversation. A feature the coach made up fails here.
+4. Describe: when it fails, each problem is reduced to where it is (a field path) and
    which rule it broke (a rule name, plus counts). Never the model's text: a reply can
    repeat what the engineer typed, and logs are not the place for it.
 """
@@ -20,7 +23,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from api.agents.plan_coach import PlanCoachTurn
+from api.agents.plan_coach import OnePagePlan, PlanCoachTurn
 
 # Field names that may appear in a log line. Anything else in an error location (for
 # example, a key the model made up) is replaced with "?".
@@ -32,6 +35,7 @@ _KNOWN_FIELDS = frozenset(
         "problem",
         "users",
         "features",
+        "engineer_said",
         "story",
         "done_when",
         "constraints",
@@ -49,7 +53,14 @@ _KNOWN_FIELDS = frozenset(
 # Numbers from Pydantic's error context that help and can't carry text.
 _SAFE_CONTEXT = ("min_length", "max_length", "actual_length")
 
+# Every format note the app sends starts with this, so the grounding check can tell the
+# app's notes apart from the engineer's own messages in the conversation.
+FEEDBACK_PREFIX = "Format check from the FTE Ready app (not from the engineer):"
+
 _CODE_FENCE = re.compile(r"^```[A-Za-z]*\s*\n?(?P<body>.*?)\n?\s*```$", re.DOTALL)
+# For the grounding check: what may sit around a quote, and curly quotes made straight.
+_QUOTE_EDGES = " .,;:!?\"'()[]-"
+_TYPOGRAPHIC = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
 
 
 @dataclass(frozen=True)
@@ -122,6 +133,30 @@ def _tidy(data: dict[str, Any]) -> list[str]:
     return fixes
 
 
+def ungrounded_features(plan: OnePagePlan, engineer_messages: list[str]) -> list[FormatProblem]:
+    """Features whose `engineer_said` is not in anything the engineer wrote.
+
+    Case, spacing, curly quotes and punctuation at the ends of the quote don't count, so a
+    faithful copy passes. A paraphrase, or a feature the coach made up, does not. The
+    app's own format notes are not the engineer's words, so they are left out.
+    """
+    said = "\n".join(
+        _normalize(text) for text in engineer_messages if not text.startswith(FEEDBACK_PREFIX)
+    )
+    problems = []
+    for index, feature in enumerate(plan.features):
+        quote = _normalize(feature.engineer_said).strip(_QUOTE_EDGES)
+        if not quote or quote not in said:
+            problems.append(
+                FormatProblem(f"$.plan.features[{index}].engineer_said", "not_from_engineer")
+            )
+    return problems
+
+
+def _normalize(text: str) -> str:
+    return " ".join(text.translate(_TYPOGRAPHIC).lower().split())
+
+
 def describe(exc: ValidationError) -> list[FormatProblem]:
     """Each Pydantic error as a field path and a rule name, with no input values."""
     problems = []
@@ -150,7 +185,7 @@ def feedback(problems: list[FormatProblem]) -> str:
     """A note for the coach naming the rules it broke. Built only from fixed text."""
     lines = sorted({_rule_text(problem) for problem in problems})
     return (
-        "Format check from the FTE Ready app (not from the engineer): your last answer "
+        f"{FEEDBACK_PREFIX} your last answer "
         "was rejected. Fix these and answer the engineer's last message again, following "
         "every output rule:\n" + "\n".join(f"- {line}" for line in lines)
     )
@@ -165,7 +200,13 @@ def _rule_text(problem: FormatProblem) -> str:
     if rule == "plan_turn_without_plan":
         return 'When kind is "plan", plan must be the full plan.'
     if where == "$.plan.features" and rule in ("too_short", "too_long"):
-        return "plan.features must have at least 3 and at most 5 items."
+        return "plan.features must have at least 1 and at most 5 items."
+    if rule == "not_from_engineer":
+        return (
+            "Every feature must be one the engineer named, with their exact words in "
+            "engineer_said. Never add a feature of your own. If the engineer hasn't told "
+            'you the features yet, ask them (kind "question") instead of returning a plan.'
+        )
     if where in ("$.plan.azure_services", "$.plan.fte_skills") and rule == "too_short":
         return f"{where[2:]} must have at least 1 item."
     if rule == "literal_error" and where.endswith(".id"):
