@@ -109,3 +109,12 @@ def test_valid_turns_parse() -> None:
 def test_invalid_turns_are_rejected(turn: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         PlanCoachTurn.model_validate(turn)
+
+
+def test_instructions_state_the_rules_the_schema_cannot() -> None:
+    assert "at least 3 and at most 5 items" in INSTRUCTIONS
+    assert "plan.azure_services and plan.fte_skills each have at least 1 item" in INSTRUCTIONS
+    assert "Never send a draft plan with a question" in INSTRUCTIONS
+    schema = output_schema()
+    features = schema["$defs"]["OnePagePlan"]["properties"]["features"]
+    assert "at least 3, at most 5" in features["description"]

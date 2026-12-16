@@ -38,7 +38,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     # Only calls the agent. Creating agent versions is a separate, explicit step (see cli.py).
     app.state.plan_coach_service = PlanCoachService(
-        clients.openai, settings.plan_coach_agent_name, settings.plan_coach_agent_version
+        clients.openai,
+        settings.plan_coach_agent_name,
+        settings.plan_coach_agent_version,
+        format_retries=settings.plan_coach_format_retries,
     )
     app.state.readiness_service = ReadinessService(
         clients.project, settings.foundry_model_deployment_name, settings.readiness_timeout_seconds
