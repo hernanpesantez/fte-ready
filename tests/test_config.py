@@ -13,6 +13,7 @@ def test_defaults() -> None:
     assert settings.foundry_project_endpoint == "https://x.services.ai.azure.com/api/projects/p"
     assert settings.foundry_model_deployment_name == "chat"
     assert settings.max_retries == 3
+    assert settings.plan_coach_format_retries == 1
 
 
 def test_reads_environment(monkeypatch: pytest.MonkeyPatch) -> None:

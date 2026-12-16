@@ -33,6 +33,10 @@ class Settings(BaseSettings):
         default="plan-coach", pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"
     )
     plan_coach_agent_version: str | None = Field(default=None, pattern=r"^[0-9]+$")
+    # When a reply breaks the output format, ask the coach again this many times, with a
+    # note naming the broken rules. Each retry is one more model call (tokens and time)
+    # and adds the note and the new answer to the conversation. 0 turns retries off.
+    plan_coach_format_retries: int = Field(default=1, ge=0, le=2)
 
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 

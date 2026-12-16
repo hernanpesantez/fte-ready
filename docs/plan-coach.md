@@ -31,6 +31,7 @@ See the full JSON schema with `python -m api.agents.cli show-schema`.
 |-------|------|-------|
 | Agent definition | `src/api/agents/plan_coach.py` | A **prompt agent**: model deployment + instructions + output format, stored in Foundry Agent Service under the name `plan-coach` |
 | Output schema | same file | Pydantic models. The strict JSON schema sent to Foundry is built from them, and every reply is validated with them |
+| Reading a reply | `src/api/agents/plan_coach_output.py` | Tidies harmless slips, checks the rules, and names what failed |
 | FTE items | `src/api/agents/fte_skills.py` | The list the coach must pick from. It becomes an `enum` in the schema |
 | Versions | `src/api/agents/cli.py` | You create versions on purpose. The API never does |
 | Conversation | `src/api/services/plan_coach.py` | History is kept in Foundry as a **conversation**; the API keeps only its id |
@@ -44,9 +45,22 @@ That is why creating a version is a command you run, not something the API does 
 
 ### Structured output, then validation
 
-The definition asks for structured output with a strict JSON schema, so the model is constrained to the shape. Strict mode has rules: every property is required (optional ones are a union with `null`), `additionalProperties` is `false`, and keywords such as `minItems` or `maxLength` are not supported. So "3 to 5 features" is checked by Pydantic when the reply comes back, not by the schema. A reply that doesn't match returns `502 invalid_agent_output`.
+The definition asks for structured output with a strict JSON schema. Strict mode has rules: every property is required (optional ones are a union with `null`), `additionalProperties` is `false`, and keywords such as `minItems` or `maxLength` are not supported. So "3 to 5 features" can't be in the schema. It is written in the field descriptions (strict mode keeps those) and in the instructions, and Pydantic checks it when the reply comes back.
 
-One open point: the Foundry REST reference lists `text.format` with `json_schema` on a prompt agent definition, but the Azure OpenAI structured outputs page still says structured outputs aren't supported with Foundry Agent Service. Your first `create-version` settles it. If Foundry rejects the `text` setting, the agent still works from its instructions alone, and the Pydantic validation keeps bad replies out.
+Learn's structured outputs page says structured outputs aren't supported with Foundry Agent Service. Foundry accepted the `text` setting on `create-version`, but the app doesn't count on the model following the schema, so every reply goes through `plan_coach_output.py`:
+
+1. **Tidy.** Slips that leave the meaning clear are fixed and named in the log: a code fence around the JSON, a missing `plan` or `question` key, or a draft plan sent along with a question (`kind` decides, so the plan is dropped).
+2. **Check.** The reply must pass the Pydantic models.
+3. **Name the failure.** Each problem is logged as a field path and a rule name, for example `{"location": "$.plan.features", "rule": "too_short", "min_length": 3, "actual_length": 2}`. The log never holds the reply's text, because a reply can repeat what the engineer typed.
+4. **Ask once more.** With `PLAN_COACH_FORMAT_RETRIES=1` (the default), the API sends the coach a note naming the broken rules and asks it to answer again. The note is fixed text from the app, never words from the reply. If that answer fails too, the API returns `502 invalid_agent_output`.
+
+The retry has a cost: one more model call (tokens and time), and the note and the second answer stay in the conversation, which the coach reads on later turns. Set `PLAN_COACH_FORMAT_RETRIES=0` to turn it off and see every failure as a 502.
+
+| Log message | Level | What it tells you |
+|-------------|-------|-------------------|
+| `Agent output tidied` | INFO | A slip was fixed; `fixes` names it |
+| `Agent output failed validation` | WARNING | `errors` lists each broken rule; `will_retry` says whether the API asks again; `response_id` and `agent_version` say which reply |
+| `Agent response not completed` | WARNING | The reply stopped early (`status`), for example it ran out of tokens. Not retried |
 
 ### Permissions
 
@@ -70,7 +84,15 @@ The Foundry User role (already assigned in `infra/identity.tf`) covers creating 
 |-------|---------|
 | `503 model_unavailable` | The agent (or the pinned version) doesn't exist yet, or sign-in or permissions failed. Run `create-version`, check `az login` |
 | `404 conversation_not_found` | The `conversation_id` is unknown. Start a new conversation |
-| `502 invalid_agent_output` | The agent's answer didn't match the schema, or it stopped early. Try again |
+| `502 invalid_agent_output` | The agent's answer broke a format rule (also after the retry), or it stopped early. The log line says which rule. Try again |
+
+## Compare two versions
+
+Each change to the instructions or schema is a new version. `SCHEMA_VERSION` in `plan_coach.py` is the app's own label for the schema, saved as metadata; the version number is Foundry's.
+
+1. `python -m api.agents.cli create-version`, then `python -m api.agents.cli list-versions`.
+2. Leave `PLAN_COACH_AGENT_VERSION` empty to call the newest version, or set it, for example to `1`, to call that one. Restart the API after changing `.env`.
+3. The `agent.version` field in every `/plan-coach/turns` response says which version answered.
 
 ## Not in this step yet
 

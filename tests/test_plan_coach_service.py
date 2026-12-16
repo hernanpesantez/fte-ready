@@ -1,6 +1,7 @@
 """PlanCoachService against a real AsyncOpenAI client whose HTTP calls are answered locally."""
 
 import json
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -8,6 +9,7 @@ import httpx2
 import pytest
 from openai import AsyncOpenAI
 
+from api.logging_config import JsonFormatter
 from api.services.exceptions import (
     AgentOutputError,
     ConversationNotFoundError,
@@ -15,7 +17,7 @@ from api.services.exceptions import (
     ModelUnavailableError,
 )
 from api.services.plan_coach import PlanCoachService
-from tests.plan_samples import plan_turn, question_turn
+from tests.plan_samples import plan_turn, question_turn, sample_plan
 from tests.test_chat_service import response_body
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
@@ -36,14 +38,18 @@ def not_found() -> httpx2.Response:
     return httpx2.Response(404, json={"error": {"message": "not found", "code": "not_found"}})
 
 
-def make_service(handler: Handler, version: str | None = None) -> PlanCoachService:
+def make_service(
+    handler: Handler, version: str | None = None, retries: int = 1
+) -> PlanCoachService:
     client = AsyncOpenAI(
         api_key="test-only",  # placeholder: the real app uses an Entra ID token provider
         base_url="https://example.test/openai/v1",
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)),
         max_retries=0,
     )
-    return PlanCoachService(client, agent_name="plan-coach", agent_version=version)
+    return PlanCoachService(
+        client, agent_name="plan-coach", agent_version=version, format_retries=retries
+    )
 
 
 class Recorder:
@@ -146,3 +152,105 @@ async def test_rate_limit_is_translated() -> None:
     with pytest.raises(ModelRateLimitedError) as caught:
         await make_service(handler).take_turn("Hi", None)
     assert caught.value.retry_after_seconds == 7
+
+
+class Sequence(Recorder):
+    """Gives the agent's answers in order, one per responses call."""
+
+    def __init__(self, answers: list[dict[str, Any]]) -> None:
+        super().__init__(answers[0])
+        self.answers = list(answers)
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if request.url.path.endswith("/responses") and self.answers:
+            self.answer = self.answers.pop(0)
+        return super().__call__(request)
+
+    def responses_inputs(self) -> list[Any]:
+        return [
+            body["input"] for _, path, body in self.calls if path.endswith("/responses") and body
+        ]
+
+
+def too_few_features(engineer_text: str = "SECRET-TEXT") -> dict[str, Any]:
+    plan = sample_plan()
+    plan["problem"] = engineer_text  # stands in for text the engineer typed
+    plan["features"] = plan["features"][:2]
+    return agent_response(json.dumps({"kind": "plan", "question": None, "plan": plan}))
+
+
+def warnings_from(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if r.message == "Agent output failed validation"]
+
+
+async def test_format_failure_is_retried_once_with_the_broken_rule(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    recorder = Sequence([too_few_features(), agent_response(json.dumps(plan_turn()))])
+
+    with caplog.at_level(logging.INFO):
+        result = await make_service(recorder, retries=1).take_turn("Done", "conv_existing")
+
+    assert result.turn.plan is not None
+    first, retry = recorder.responses_inputs()
+    assert first == "Done"
+    assert "plan.features must have at least 3 and at most 5 items." in retry
+    assert "SECRET" not in retry
+    [warning] = warnings_from(caplog)
+    assert warning.errors == [  # type: ignore[attr-defined]
+        {"location": "$.plan.features", "rule": "too_short", "min_length": 3, "actual_length": 2}
+    ]
+    assert warning.will_retry is True  # type: ignore[attr-defined]
+    assert warning.attempt == 1  # type: ignore[attr-defined]
+
+
+async def test_no_retry_when_turned_off() -> None:
+    recorder = Sequence([too_few_features(), agent_response(json.dumps(plan_turn()))])
+
+    with pytest.raises(AgentOutputError):
+        await make_service(recorder, retries=0).take_turn("Done", "conv_existing")
+
+    assert len(recorder.responses_inputs()) == 1
+
+
+async def test_gives_up_after_the_retry(caplog: pytest.LogCaptureFixture) -> None:
+    recorder = Sequence([too_few_features(), too_few_features()])
+
+    with pytest.raises(AgentOutputError):
+        await make_service(recorder, retries=1).take_turn("Done", "conv_existing")
+
+    assert len(recorder.responses_inputs()) == 2
+    assert [r.will_retry for r in warnings_from(caplog)] == [True, False]  # type: ignore[attr-defined]
+
+
+async def test_log_line_never_holds_the_reply_text(caplog: pytest.LogCaptureFixture) -> None:
+    recorder = Sequence([too_few_features(), too_few_features()])
+
+    with pytest.raises(AgentOutputError):
+        await make_service(recorder, retries=1).take_turn("Done", "conv_existing")
+
+    formatter = JsonFormatter()
+    for record in caplog.records:
+        assert "SECRET" not in formatter.format(record)
+
+
+async def test_incomplete_reply_is_not_retried() -> None:
+    recorder = Sequence([agent_response(json.dumps(question_turn()), status="incomplete")])
+
+    with pytest.raises(AgentOutputError):
+        await make_service(recorder, retries=1).take_turn("Hi", None)
+
+    assert len(recorder.responses_inputs()) == 1
+
+
+async def test_tidied_reply_is_used_and_logged(caplog: pytest.LogCaptureFixture) -> None:
+    draft = {**question_turn(), "plan": sample_plan()}
+    recorder = Sequence([agent_response(json.dumps(draft))])
+
+    with caplog.at_level(logging.INFO):
+        result = await make_service(recorder).take_turn("Hi", None)
+
+    assert result.turn.kind == "question"
+    assert result.turn.plan is None
+    [tidied] = [r for r in caplog.records if r.message == "Agent output tidied"]
+    assert tidied.fixes == ["dropped_plan_from_question_turn"]  # type: ignore[attr-defined]
