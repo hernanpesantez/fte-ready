@@ -5,8 +5,16 @@ from typing import Any
 
 import pytest
 
-from api.agents.plan_coach_output import AgentFormatError, FormatProblem, feedback, parse_reply
-from tests.plan_samples import plan_turn, question_turn, sample_plan
+from api.agents.plan_coach import OnePagePlan
+from api.agents.plan_coach_output import (
+    FEEDBACK_PREFIX,
+    AgentFormatError,
+    FormatProblem,
+    feedback,
+    parse_reply,
+    ungrounded_features,
+)
+from tests.plan_samples import ENGINEER_MESSAGES, plan_turn, question_turn, sample_plan
 
 
 def problems_for(reply: Any) -> list[FormatProblem]:
@@ -45,15 +53,66 @@ def test_harmless_slips_are_tidied_and_named(reply: Any, fix: str) -> None:
         assert parsed.turn.question is None
 
 
+def test_one_feature_is_enough_when_the_engineer_named_one() -> None:
+    plan = {**sample_plan(), "features": sample_plan()["features"][:1]}
+
+    parsed = parse_reply(json.dumps({"kind": "plan", "question": None, "plan": plan}))
+
+    assert parsed.turn.plan is not None
+
+
 def test_feature_count_names_the_field_and_the_counts() -> None:
-    plan = {**sample_plan(), "features": sample_plan()["features"][:2]}
+    plan = {**sample_plan(), "features": sample_plan()["features"] * 2}
 
     problems = problems_for({"kind": "plan", "question": None, "plan": plan})
 
     assert [p.as_log() for p in problems] == [
-        {"location": "$.plan.features", "rule": "too_short", "min_length": 3, "actual_length": 2}
+        {"location": "$.plan.features", "rule": "too_long", "max_length": 5, "actual_length": 6}
     ]
-    assert "plan.features must have at least 3 and at most 5 items." in feedback(problems)
+    assert "plan.features must have at least 1 and at most 5 items." in feedback(problems)
+
+
+def make_plan(*said: str) -> OnePagePlan:
+    features = [{**sample_plan()["features"][0], "engineer_said": text} for text in said]
+    return OnePagePlan.model_validate({**sample_plan(), "features": features})
+
+
+def test_features_quoted_from_the_engineer_pass() -> None:
+    assert ungrounded_features(OnePagePlan.model_validate(sample_plan()), ENGINEER_MESSAGES) == []
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Ask IT Questions in   chat",  # case and spacing don't count
+        "\u201cturn unanswered questions into tickets.\u201d",  # curly quotes, end punctuation
+    ],
+)
+def test_small_copy_differences_still_pass(said: str) -> None:
+    assert ungrounded_features(make_plan(said), ENGINEER_MESSAGES) == []
+
+
+def test_a_made_up_feature_is_named_by_position() -> None:
+    plan = make_plan("ask IT questions in chat", "escalate to IT support", "")
+
+    problems = ungrounded_features(plan, ENGINEER_MESSAGES)
+
+    assert [p.as_log() for p in problems] == [
+        {"location": "$.plan.features[1].engineer_said", "rule": "not_from_engineer"},
+        {"location": "$.plan.features[2].engineer_said", "rule": "not_from_engineer"},
+    ]
+    note = feedback(problems)
+    assert "Never add a feature of your own" in note
+    assert "escalate" not in note  # the note never repeats the reply
+
+
+def test_the_apps_own_notes_are_not_the_engineers_words() -> None:
+    note = feedback([FormatProblem("$.plan.features", "too_long")])
+    assert note.startswith(FEEDBACK_PREFIX)
+
+    problems = ungrounded_features(make_plan("plan.features must have"), [note])
+
+    assert [p.rule for p in problems] == ["not_from_engineer"]
 
 
 @pytest.mark.parametrize(

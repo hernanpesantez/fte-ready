@@ -4,6 +4,11 @@ AI-103 (generative AI and agentic solutions): the conversation lives in Foundry.
 only its id. Each turn adds the engineer's message to the conversation and asks the agent
 for a response, naming the agent with an `agent_reference` (and a version, if pinned).
 
+A plan turn is also checked for grounding: each feature's `engineer_said` must be words
+the engineer really wrote. The service reads the engineer's messages back from the
+conversation (one extra call, on plan turns only), so a feature the coach made up is
+caught here and never reaches the engineer.
+
 When a reply breaks the output format, the log names each broken rule (field path + rule
 name, never the text), and the service can ask the coach once more with a note that
 names those rules. That retry is set by PLAN_COACH_FORMAT_RETRIES (0 turns it off).
@@ -18,7 +23,14 @@ import openai
 from openai import AsyncOpenAI
 
 from api.agents.plan_coach import PlanCoachTurn
-from api.agents.plan_coach_output import AgentFormatError, ParsedReply, feedback, parse_reply
+from api.agents.plan_coach_output import (
+    AgentFormatError,
+    FormatProblem,
+    ParsedReply,
+    feedback,
+    parse_reply,
+    ungrounded_features,
+)
 from api.services.exceptions import AgentOutputError, ConversationNotFoundError
 from api.services.openai_errors import translate_error
 
@@ -73,31 +85,42 @@ class PlanCoachService:
                 )
                 raise AgentOutputError
 
+            problems: list[FormatProblem] = []
+            fixes: list[str] = []
+            parsed: ParsedReply | None = None
             try:
-                parsed: ParsedReply = parse_reply(response.output_text)
+                parsed = parse_reply(response.output_text)
             except AgentFormatError as exc:
-                will_retry = attempt <= self._format_retries
-                # Field paths and rule names only: the reply may repeat the engineer's text.
-                logger.warning(
-                    "Agent output failed validation",
-                    extra={
-                        **context,
-                        "error_count": len(exc.problems),
-                        "errors": [problem.as_log() for problem in exc.problems],
-                        "fixes": exc.fixes,
-                        "will_retry": will_retry,
-                    },
-                )
-                if not will_retry:
-                    raise AgentOutputError from exc
-                # The note goes into the conversation, like any message. It holds only
-                # fixed text about the rules, never anything from the reply.
-                text_in = feedback(exc.problems)
-                continue
+                problems, fixes = exc.problems, exc.fixes
+            else:
+                fixes = parsed.fixes
+                plan = parsed.turn.plan
+                if plan is not None:
+                    engineer_said = await self._call(self._engineer_messages(conversation_id))
+                    problems = ungrounded_features(plan, engineer_said)
 
-            if parsed.fixes:
-                logger.info("Agent output tidied", extra={**context, "fixes": parsed.fixes})
-            return PlanCoachResult(conversation_id, name, version, parsed.turn)
+            if parsed is not None and not problems:
+                if fixes:
+                    logger.info("Agent output tidied", extra={**context, "fixes": fixes})
+                return PlanCoachResult(conversation_id, name, version, parsed.turn)
+
+            will_retry = attempt <= self._format_retries
+            # Field paths and rule names only: the reply may repeat the engineer's text.
+            logger.warning(
+                "Agent output failed validation",
+                extra={
+                    **context,
+                    "error_count": len(problems),
+                    "errors": [problem.as_log() for problem in problems],
+                    "fixes": fixes,
+                    "will_retry": will_retry,
+                },
+            )
+            if not will_retry:
+                raise AgentOutputError
+            # The note goes into the conversation, like any message. It holds only
+            # fixed text about the rules, never anything from the reply.
+            text_in = feedback(problems)
 
         raise AssertionError("unreachable: the loop returns or raises")  # pragma: no cover
 
@@ -126,6 +149,20 @@ class PlanCoachService:
             if error is None:
                 raise
             raise error from exc
+
+    async def _engineer_messages(self, conversation_id: str) -> list[str]:
+        """The text of every user message in the conversation, oldest first."""
+        texts: list[str] = []
+        async for item in self._client.conversations.items.list(
+            conversation_id, limit=100, order="asc"
+        ):
+            if getattr(item, "type", None) != "message" or getattr(item, "role", None) != "user":
+                continue
+            for part in getattr(item, "content", None) or []:
+                text = getattr(part, "text", None)
+                if isinstance(text, str):
+                    texts.append(text)
+        return texts
 
     async def _conversation(self, conversation_id: str | None) -> str:
         if conversation_id is None:
