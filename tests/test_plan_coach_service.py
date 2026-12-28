@@ -17,7 +17,7 @@ from api.services.exceptions import (
     ModelUnavailableError,
 )
 from api.services.plan_coach import PlanCoachService
-from tests.plan_samples import plan_turn, question_turn, sample_plan
+from tests.plan_samples import ENGINEER_MESSAGES, plan_turn, question_turn, sample_plan
 from tests.test_chat_service import response_body
 
 Handler = Callable[[httpx2.Request], httpx2.Response]
@@ -52,17 +52,58 @@ def make_service(
     )
 
 
+def items_page(user_texts: list[str]) -> dict[str, Any]:
+    """The conversation's items as Foundry lists them: the engineer's messages and a reply."""
+    items: list[dict[str, Any]] = [
+        {
+            "type": "message",
+            "id": f"msg_{index}",
+            "role": "user",
+            "status": "completed",
+            "content": [{"type": "input_text", "text": text}],
+        }
+        for index, text in enumerate(user_texts)
+    ]
+    items.append(
+        {
+            "type": "message",
+            "id": "msg_reply",
+            "role": "assistant",
+            "status": "completed",
+            # The coach's own words never count as the engineer's.
+            "content": [{"type": "output_text", "text": "escalate to IT support"}],
+        }
+    )
+    return {
+        "object": "list",
+        "data": items,
+        "first_id": "msg_0",
+        "last_id": "msg_reply",
+        "has_more": False,
+    }
+
+
 class Recorder:
     """Answers each call and remembers what was sent."""
 
-    def __init__(self, answer: dict[str, Any], conversation_status: int = 200) -> None:
+    def __init__(
+        self,
+        answer: dict[str, Any],
+        conversation_status: int = 200,
+        engineer_messages: list[str] | None = None,
+    ) -> None:
         self.answer = answer
         self.conversation_status = conversation_status
+        self.engineer_messages = (
+            ENGINEER_MESSAGES if engineer_messages is None else engineer_messages
+        )
         self.calls: list[tuple[str, str, dict[str, Any] | None]] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content) if request.content else None
         self.calls.append((request.method, request.url.path, body))
+        if request.url.path.endswith("/items"):
+            return httpx2.Response(200, json=items_page(self.engineer_messages))
         if request.url.path.endswith("/conversations"):
             return httpx2.Response(200, json=conversation())
         if "/conversations/" in request.url.path:
@@ -99,7 +140,17 @@ async def test_follow_up_turn_reuses_the_conversation_and_returns_the_plan() -> 
     assert [call[1] for call in recorder.calls] == [
         "/openai/v1/conversations/conv_existing",
         "/openai/v1/responses",
+        # A plan turn reads the engineer's messages back to check the features.
+        "/openai/v1/conversations/conv_existing/items",
     ]
+
+
+async def test_question_turns_skip_the_grounding_check() -> None:
+    recorder = Recorder(agent_response(json.dumps(question_turn())))
+
+    await make_service(recorder).take_turn("A help desk bot", None)
+
+    assert not any(path.endswith("/items") for _, path, _ in recorder.calls)
 
 
 async def test_pinned_version_is_sent() -> None:
@@ -172,10 +223,10 @@ class Sequence(Recorder):
         ]
 
 
-def too_few_features(engineer_text: str = "SECRET-TEXT") -> dict[str, Any]:
+def too_many_features(engineer_text: str = "SECRET-TEXT") -> dict[str, Any]:
     plan = sample_plan()
     plan["problem"] = engineer_text  # stands in for text the engineer typed
-    plan["features"] = plan["features"][:2]
+    plan["features"] = plan["features"] * 2
     return agent_response(json.dumps({"kind": "plan", "question": None, "plan": plan}))
 
 
@@ -186,7 +237,7 @@ def warnings_from(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
 async def test_format_failure_is_retried_once_with_the_broken_rule(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    recorder = Sequence([too_few_features(), agent_response(json.dumps(plan_turn()))])
+    recorder = Sequence([too_many_features(), agent_response(json.dumps(plan_turn()))])
 
     with caplog.at_level(logging.INFO):
         result = await make_service(recorder, retries=1).take_turn("Done", "conv_existing")
@@ -194,18 +245,18 @@ async def test_format_failure_is_retried_once_with_the_broken_rule(
     assert result.turn.plan is not None
     first, retry = recorder.responses_inputs()
     assert first == "Done"
-    assert "plan.features must have at least 3 and at most 5 items." in retry
+    assert "plan.features must have at least 1 and at most 5 items." in retry
     assert "SECRET" not in retry
     [warning] = warnings_from(caplog)
     assert warning.errors == [  # type: ignore[attr-defined]
-        {"location": "$.plan.features", "rule": "too_short", "min_length": 3, "actual_length": 2}
+        {"location": "$.plan.features", "rule": "too_long", "max_length": 5, "actual_length": 6}
     ]
     assert warning.will_retry is True  # type: ignore[attr-defined]
     assert warning.attempt == 1  # type: ignore[attr-defined]
 
 
 async def test_no_retry_when_turned_off() -> None:
-    recorder = Sequence([too_few_features(), agent_response(json.dumps(plan_turn()))])
+    recorder = Sequence([too_many_features(), agent_response(json.dumps(plan_turn()))])
 
     with pytest.raises(AgentOutputError):
         await make_service(recorder, retries=0).take_turn("Done", "conv_existing")
@@ -214,7 +265,7 @@ async def test_no_retry_when_turned_off() -> None:
 
 
 async def test_gives_up_after_the_retry(caplog: pytest.LogCaptureFixture) -> None:
-    recorder = Sequence([too_few_features(), too_few_features()])
+    recorder = Sequence([too_many_features(), too_many_features()])
 
     with pytest.raises(AgentOutputError):
         await make_service(recorder, retries=1).take_turn("Done", "conv_existing")
@@ -224,7 +275,7 @@ async def test_gives_up_after_the_retry(caplog: pytest.LogCaptureFixture) -> Non
 
 
 async def test_log_line_never_holds_the_reply_text(caplog: pytest.LogCaptureFixture) -> None:
-    recorder = Sequence([too_few_features(), too_few_features()])
+    recorder = Sequence([too_many_features(), too_many_features()])
 
     with pytest.raises(AgentOutputError):
         await make_service(recorder, retries=1).take_turn("Done", "conv_existing")
@@ -254,3 +305,37 @@ async def test_tidied_reply_is_used_and_logged(caplog: pytest.LogCaptureFixture)
     assert result.turn.plan is None
     [tidied] = [r for r in caplog.records if r.message == "Agent output tidied"]
     assert tidied.fixes == ["dropped_plan_from_question_turn"]  # type: ignore[attr-defined]
+
+
+def made_up_feature() -> dict[str, Any]:
+    plan = sample_plan()
+    plan["features"][1]["engineer_said"] = "escalate to IT support"
+    return agent_response(json.dumps({"kind": "plan", "question": None, "plan": plan}))
+
+
+async def test_a_made_up_feature_sends_the_coach_back_to_ask(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Version 2's slip: a plan after one answer, with a feature nobody asked for.
+    features_question = question_turn("What should the assistant do for employees?")
+    recorder = Sequence([made_up_feature(), agent_response(json.dumps(features_question))])
+
+    result = await make_service(recorder, retries=1).take_turn("About 200", "conv_existing")
+
+    assert result.turn.kind == "question"
+    _, retry = recorder.responses_inputs()
+    assert 'ask them (kind "question") instead of returning a plan' in retry
+    [warning] = warnings_from(caplog)
+    assert warning.errors == [  # type: ignore[attr-defined]
+        {"location": "$.plan.features[1].engineer_said", "rule": "not_from_engineer"}
+    ]
+
+
+async def test_made_up_features_after_the_retry_are_rejected() -> None:
+    recorder = Sequence([made_up_feature(), made_up_feature()])
+
+    with pytest.raises(AgentOutputError):
+        await make_service(recorder, retries=1).take_turn("About 200", "conv_existing")
+
+    items_calls = [call for call in recorder.calls if call[1].endswith("/items")]
+    assert len(items_calls) == 2

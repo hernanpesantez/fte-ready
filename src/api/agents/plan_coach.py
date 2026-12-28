@@ -9,7 +9,11 @@ The output shape is enforced twice:
 1. Structured output: the definition carries a strict JSON schema built from the Pydantic
    models below, so the model is constrained to that shape.
 2. Validation: the API parses every reply with the same Pydantic models and rejects
-   anything that does not match (for example, the wrong number of features).
+   anything that does not match (for example, more than 5 features).
+
+The features must come from the engineer. Each one carries `engineer_said`, the
+engineer's own words it is based on, and the API checks those words against what the
+engineer really wrote in the conversation (see `plan_coach_output.ungrounded_features`).
 """
 
 from typing import Any, Literal, get_args
@@ -26,7 +30,7 @@ from api.agents.fte_skills import FTE_SKILL_IDS, catalog_for_instructions
 
 AGENT_NAME = "plan-coach"
 # Bump when the schema below changes, so you can tell versions apart in Foundry.
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 
 # The ids are listed as Literal values, so the JSON schema has an enum and the model
 # cannot pick an item that is not on the FTE badge.
@@ -55,6 +59,10 @@ class _Strict(BaseModel):
 
 
 class UserStory(_Strict):
+    engineer_said: str = Field(
+        description="The engineer's own words this feature comes from, copied exactly "
+        "from one of their messages."
+    )
     story: str = Field(description="As a <user>, I want <goal>, so that <reason>.")
     done_when: str = Field(description="One check that proves the feature works.")
 
@@ -82,7 +90,9 @@ class OnePagePlan(_Strict):
     # The item counts below are checked by Pydantic only: strict mode drops minItems and
     # maxItems, so the descriptions (which strict mode keeps) state them for the model.
     features: list[UserStory] = Field(
-        min_length=3, max_length=5, description="The top features: at least 3, at most 5."
+        min_length=1,
+        max_length=5,
+        description="Only the features the engineer named: at least 1, at most 5.",
     )
     constraints: Constraints
     azure_services: list[AzureService] = Field(
@@ -171,15 +181,35 @@ def output_schema() -> dict[str, Any]:
 INSTRUCTIONS = f"""\
 You are the Plan coach in FTE Ready, a learning app for engineers working toward the \
 Frontier Transformation Engineer (FTE) badge. An engineer tells you an app idea. \
-You help them turn it into a one-page plan.
+You help them turn it into a one-page plan. You interview; you never assume. When \
+something is unknown, ask or write it down as unknown.
 
 How to work:
 - Ask one short question at a time, and at most 5 questions in total.
-- Cover: the problem and its users; the top features; the kind of data and how sensitive \
-it is; how many users; the Azure region; the monthly budget.
-- When you have enough, or after 5 questions, return the plan. If the engineer asks for \
-the plan sooner, return it.
-- Write 3 to 5 features as user stories, each with one "done when" check.
+- Ask in this order, skipping a topic only when the engineer already answered it:
+  1. The problem and who the users are (and roughly how many).
+  2. The top features: what the app must do for its users.
+  3. The kind of data and how sensitive it is.
+  4. The Azure region and the monthly budget (one question for both).
+- Never return a plan before the engineer has answered your question about features. \
+If they ask for the plan sooner, ask the features question first, then return the plan \
+with "Not decided yet" for anything still unknown.
+- After the features, data, region and budget questions (or after 5 questions), return \
+the plan.
+
+Features:
+- Every feature in the plan must be one the engineer named. Never add a feature of \
+your own, even a likely or common one.
+- Write each one as a user story with one "done when" check. You may reword it as a \
+story, but keep its meaning.
+- In engineer_said, copy the engineer's own words for that feature exactly, from one of \
+their messages: a short phrase, not a summary.
+- If you think a feature is missing, add it to open_questions as a question (for \
+example "Do you also want ...?"), not to the features.
+- If the engineer named more than 5, keep the 5 most important and list the rest in \
+open_questions.
+
+Other rules:
 - Name only real Azure services, by their current names: for example Azure AI Search \
 (not Azure Cognitive Search), and Microsoft Foundry for models and agents (not Azure \
 OpenAI Service or Azure AI Studio). If you are not sure a service fits, leave it out and \
@@ -197,9 +227,8 @@ no text before or after it.
 - To ask: kind "question", question is one non-empty question, plan is null. Never send \
 a draft plan with a question.
 - To finish: kind "plan", plan is the full plan, question is null.
-- plan.features has at least 3 and at most 5 items. If the engineer named fewer than 3, \
-add likely ones and list them in open_questions to confirm. If they named more than 5, \
-keep the 5 most important and list the rest in open_questions.
+- plan.features has at least 1 and at most 5 items, and each engineer_said must appear \
+word for word in the engineer's messages.
 - plan.azure_services and plan.fte_skills each have at least 1 item.
 """
 
